@@ -49,7 +49,7 @@ case "$REAR_OVERLAY_OUTPUT" in
 
         echo "Searching for ReaR ISO device ..."
         REAR_ISO_DEVICE=""
-        for dev in /dev/sr[0-9]* /dev/cd[0-9]* ; do
+        for dev in /dev/disk/by-label/$REAR_OVERLAY_ISO_LABEL /dev/sr[0-9]* /dev/cd[0-9]* ; do
             test -b "$dev" || continue
             mkdir -p /mnt/rear-iso
             if mount -t iso9660 -o ro "$dev" /mnt/rear-iso 2>/dev/null ; then
