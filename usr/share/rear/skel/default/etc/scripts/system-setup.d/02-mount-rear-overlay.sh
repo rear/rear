@@ -49,11 +49,18 @@ case "$REAR_OVERLAY_OUTPUT" in
 
         echo "Searching for ReaR ISO device ..."
         REAR_ISO_DEVICE=""
+        rear_overlay_path=""
         for dev in /dev/disk/by-label/$REAR_OVERLAY_ISO_LABEL /dev/sr[0-9]* /dev/cd[0-9]* ; do
             test -b "$dev" || continue
             mkdir -p /mnt/rear-iso
             if mount -t iso9660 -o ro "$dev" /mnt/rear-iso 2>/dev/null ; then
-                if test -f "/mnt/rear-iso/isolinux/$REAR_OVERLAY_FILENAME" ; then
+                for try_path in "isolinux/$REAR_OVERLAY_FILENAME" "$REAR_OVERLAY_FILENAME" ; do
+                    if test -f "/mnt/rear-iso/$try_path" ; then
+                        rear_overlay_path="/mnt/rear-iso/$try_path"
+                        break
+                    fi
+                done
+                if test "$rear_overlay_path" ; then
                     REAR_ISO_DEVICE="$dev"
                     break
                 fi
@@ -71,7 +78,7 @@ case "$REAR_OVERLAY_OUTPUT" in
         echo "Found ReaR ISO on $REAR_ISO_DEVICE"
         echo "Mounting overlay $REAR_OVERLAY_FILENAME ..."
         mkdir -p /mnt/rear-overlay
-        if ! mount -t squashfs -o ro "/mnt/rear-iso/isolinux/$REAR_OVERLAY_FILENAME" /mnt/rear-overlay ; then
+        if ! mount -t squashfs -o ro "$rear_overlay_path" /mnt/rear-overlay ; then
             echo "WARNING: Failed to mount ReaR initrd overlay. Continuing without it."
             umount /mnt/rear-iso
             rmdir /mnt/rear-overlay /mnt/rear-iso 2>/dev/null
