@@ -209,6 +209,88 @@ create_zdataset() {
     Log "End create_zdataset( $* )"
 }
 
+# ── mountonly support ─────────────────────────────────────────────────────────
+#
+# During 'rear mountonly' the do_mount_device() function in
+# lib/layout-functions.sh calls open_<type> and mount_<type> functions
+# (instead of the create_<type> functions used by 'rear recover').
+# Without these functions the generated diskrestore.sh contains empty
+# 'if create_component ... fi' blocks for the ZFS components so that
+# no ZFS pool gets imported and 'zfs list' shows "no datasets available".
+
+# open_zpool <zpool:NAME>
+# Import the pool with the recovery target root as altroot (-R) so that
+# all its datasets with canmount=on are mounted automatically below
+# $TARGET_FS_ROOT (e.g. /mnt/local/datapool) during the import.
+open_zpool() {
+    Log "Begin open_zpool( $* )"
+    local device_arg="$1"
+    # Strip the 'zpool:' prefix that do_mount_device() passes.
+    local pool_name="${device_arg#zpool:}"
+
+    if ! grep -q "^zpool $pool_name " "$LAYOUT_FILE" ; then
+        LogPrintError "Skip importing ZFS pool $pool_name (no 'zpool $pool_name' entry in $LAYOUT_FILE)"
+        return 1
+    fi
+
+    (
+    echo ""
+    echo "# Import ZFS pool $pool_name so that its datasets get mounted below $TARGET_FS_ROOT"
+    echo "LogPrint \"Importing ZFS pool $pool_name (altroot $TARGET_FS_ROOT)\""
+    # The fallback with -f is needed when the pool is in an unclean state
+    # (e.g. the original system crashed or was powered off without export):
+    echo "zpool import -R $TARGET_FS_ROOT $pool_name || zpool import -f -R $TARGET_FS_ROOT $pool_name"
+    echo ""
+    ) >> "$LAYOUT_CODE"
+
+    Log "End open_zpool( $* )"
+}
+
+# mount_zdataset <zdataset:POOL/PATH>
+# The import in open_zpool() normally mounts all datasets already.
+# This is a safety net that mounts a single dataset when it is not mounted,
+# e.g. when its mountpoint was 'none' at save time but is needed now.
+mount_zdataset() {
+    Log "Begin mount_zdataset( $* )"
+    local device_arg="$1"
+    local ds_key="${device_arg#zdataset:}"   # pool_name/dataset/path
+
+    local keyword pool_name ds_path mountpoint rest
+    read keyword pool_name ds_path mountpoint rest \
+        < <( grep "^zdataset [^ ]* $ds_key " "$LAYOUT_FILE" )
+
+    if ! test "$ds_path" ; then
+        LogPrintError "Skip mounting ZFS dataset $ds_key (no matching 'zdataset' entry in $LAYOUT_FILE)"
+        return 1
+    fi
+
+    (
+    echo ""
+    echo "# Make sure ZFS dataset $ds_path is mounted below $TARGET_FS_ROOT"
+    case "$mountpoint" in
+        (none)
+            # Dataset intentionally not mounted (canmount=off):
+            echo "# Dataset $ds_path has mountpoint 'none' - nothing to mount"
+            ;;
+        (legacy)
+            # A 'legacy' mountpoint must be mounted via the regular 'mount'
+            # but the real mount path is not recorded in disklayout.conf
+            # (it lives in the original /etc/fstab):
+            echo "LogPrintError \"ZFS dataset $ds_path uses mountpoint 'legacy' - mount it manually if needed (see original /etc/fstab)\""
+            ;;
+        (*)
+            # 'zfs mount' fails (nonzero exit code) when the dataset is mounted
+            # already so the failure is deliberately ignored here
+            # (the diskrestore.sh runs with 'set -e' which would abort otherwise):
+            echo "zfs mount $ds_path 2>/dev/null || true"
+            ;;
+    esac
+    echo ""
+    ) >> "$LAYOUT_CODE"
+
+    Log "End mount_zdataset( $* )"
+}
+
 # ── zvol ──────────────────────────────────────────────────────────────────────
 
 create_zvol() {
