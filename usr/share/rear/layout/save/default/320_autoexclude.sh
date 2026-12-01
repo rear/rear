@@ -84,6 +84,49 @@ if is_true "$AUTOEXCLUDE_DISKS" ; then
         done
     done < <(grep ^fs $LAYOUT_FILE)
 
+    # List disks used by ZFS pools.
+    # A ZFS pool member device (e.g. /dev/sdb1) has no 'fs' or 'swap' entry
+    # so disks with only ZFS on them would be falsely autoexcluded
+    # (all their 'part' lines plus the 'zpool' and 'zdataset' lines
+    # would be commented out in disklayout.conf) unless the disks
+    # that back a ZFS pool are also treated as used disks.
+    # Skip pools where all datasets are excluded via EXCLUDE_MOUNTPOINTS:
+    while read keyword pool_name junk ; do
+
+        pool_is_used="no"
+        any_dataset="no"
+        while read zds_keyword zds_pool zds_path zds_mountpoint junk ; do
+            any_dataset="yes"
+            test "$zds_mountpoint" && [ "$zds_mountpoint" != "none" ] && [ "$zds_mountpoint" != "legacy" ] || continue
+            if ! IsInArray "$zds_mountpoint" "${EXCLUDE_MOUNTPOINTS[@]}" ; then
+                pool_is_used="yes"
+                break
+            fi
+        done < <(grep "^zdataset $pool_name " $LAYOUT_FILE)
+
+        # A pool with no datasets at all (no mounted datasets) is still kept
+        # because an explicit 'zpool' entry in disklayout.conf means it
+        # must be recreated (also when it contains only zvols):
+        test "$any_dataset" = "no" && pool_is_used="yes"
+
+        # Also keep the pool when it contains zvols
+        # (a zvol needs no mountpoint but its pool must be recreated):
+        grep -q "^zvol $pool_name " $LAYOUT_FILE && pool_is_used="yes"
+
+        test "$pool_is_used" = "yes" || continue
+
+        # The member devices are recorded in the zpool line as options=<csv>:
+        members_csv=$( grep "^zpool $pool_name " $LAYOUT_FILE | grep -o 'options=[^ ]*' | cut -d= -f2 )
+        for member in $( echo "$members_csv" | tr ',' ' ' ) ; do
+            disks=$(find_disk_and_multipath "$member")
+            for disk in $disks ; do
+                if ! IsInArray "$disk" "${used_disks[@]}" ; then
+                    used_disks+=( "$disk" )
+                fi
+            done
+        done
+    done < <(grep ^zpool $LAYOUT_FILE)
+
     # Find out which disks were not in the list and remove them.
     while read disk name junk ; do
         if ! IsInArray "$name" "${used_disks[@]}" ; then
