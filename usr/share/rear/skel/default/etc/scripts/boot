@@ -31,7 +31,6 @@ if [[ ! -d /dev/pts ]] ; then
     mkdir /dev/pts
 fi
 
-# was missing on ia64 rhel5
 if [[ ! -L /dev/fd ]] ; then 
     ln -s /proc/self/fd /dev/fd
 fi
