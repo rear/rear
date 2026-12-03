@@ -26,7 +26,7 @@ has_binary zfs   || return 0
 
 # ── zpool ─────────────────────────────────────────────────────────────────────
 
-create_zpool() {
+function create_zpool() {
     Log "Begin create_zpool( $* )"
     local device_arg="$1"
     # Strip the 'zpool:' prefix that create_device() prepends.
@@ -86,7 +86,7 @@ create_zpool() {
             ;;
     esac
 
-    (
+    {
     echo ""
     echo "# Recreate ZFS pool $pool_name"
     echo "LogPrint \"Creating ZFS pool $pool_name ($topology) on $members\""
@@ -97,14 +97,14 @@ create_zpool() {
     # -R  sets the pool's altroot so all datasets mount under TARGET_FS_ROOT
     echo "zpool create -f$zpool_create_opts -R \"\$TARGET_FS_ROOT\" $pool_name $vdev_spec"
     echo ""
-    ) >> "$LAYOUT_CODE"
+    } >> "$LAYOUT_CODE"
 
     Log "End create_zpool( $* )"
 }
 
 # ── zdataset ──────────────────────────────────────────────────────────────────
 
-create_zdataset() {
+function create_zdataset() {
     Log "Begin create_zdataset( $* )"
     local device_arg="$1"
     local ds_key="${device_arg#zdataset:}"   # pool_name/dataset/path
@@ -175,7 +175,7 @@ create_zdataset() {
         mp_opt="-o mountpoint=none"
     fi
 
-    (
+    {
     echo ""
     echo "# Recreate ZFS dataset $ds_path"
     echo "LogPrint \"Creating ZFS dataset $ds_path (mountpoint: $mountpoint)\""
@@ -204,7 +204,7 @@ create_zdataset() {
         fi
     fi
     echo ""
-    ) >> "$LAYOUT_CODE"
+    } >> "$LAYOUT_CODE"
 
     Log "End create_zdataset( $* )"
 }
@@ -222,7 +222,7 @@ create_zdataset() {
 # Import the pool with the recovery target root as altroot (-R) so that
 # all its datasets with canmount=on are mounted automatically below
 # $TARGET_FS_ROOT (e.g. /mnt/local/datapool) during the import.
-open_zpool() {
+function open_zpool() {
     Log "Begin open_zpool( $* )"
     local device_arg="$1"
     # Strip the 'zpool:' prefix that do_mount_device() passes.
@@ -233,7 +233,7 @@ open_zpool() {
         return 1
     fi
 
-    (
+    {
     echo ""
     echo "# Import ZFS pool $pool_name so that its datasets get mounted below $TARGET_FS_ROOT"
     echo "LogPrint \"Importing ZFS pool $pool_name (altroot $TARGET_FS_ROOT)\""
@@ -241,7 +241,7 @@ open_zpool() {
     # (e.g. the original system crashed or was powered off without export):
     echo "zpool import -R $TARGET_FS_ROOT $pool_name || zpool import -f -R $TARGET_FS_ROOT $pool_name"
     echo ""
-    ) >> "$LAYOUT_CODE"
+    } >> "$LAYOUT_CODE"
 
     Log "End open_zpool( $* )"
 }
@@ -264,7 +264,7 @@ mount_zdataset() {
         return 1
     fi
 
-    (
+    {
     echo ""
     echo "# Make sure ZFS dataset $ds_path is mounted below $TARGET_FS_ROOT"
     case "$mountpoint" in
@@ -286,14 +286,14 @@ mount_zdataset() {
             ;;
     esac
     echo ""
-    ) >> "$LAYOUT_CODE"
+    } >> "$LAYOUT_CODE"
 
     Log "End mount_zdataset( $* )"
 }
 
 # ── zvol ──────────────────────────────────────────────────────────────────────
 
-create_zvol() {
+function create_zvol() {
     Log "Begin create_zvol( $* )"
     local device_arg="$1"
     local vol_key="${device_arg#zvol:}"
@@ -330,13 +330,13 @@ create_zvol() {
         return 1
     fi
 
-    (
+    {
     echo ""
     echo "# Recreate ZFS volume $vol_path"
     echo "LogPrint \"Creating ZFS volume $vol_path (size: $vol_size)\""
     echo "zfs create -V $vol_size$zfs_vol_opts $vol_path"
     echo ""
-    ) >> "$LAYOUT_CODE"
+    } >> "$LAYOUT_CODE"
 
     Log "End create_zvol( $* )"
 }

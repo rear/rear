@@ -99,6 +99,15 @@ zdataset datapool datapool/backups /datapool/backups canmount=on compression=on
 The vdev topology field (`raidz2` in the example) determines how the pool is
 recreated. The member devices are extracted from the `options=` field.
 
+### During `mkrescue`
+
+When `rear mkrescue` builds the recovery system, ZFS support adds the `zpool`
+and `zfs` commands as required programs, along with `zdb` and `mount.zfs`.
+It also includes `/etc/zfs/zpool.cache` and `/etc/zfs/vdev_id.conf` when those
+files exist. This lets the rescue environment work with ZFS pools and their
+device naming hints during recovery. The saved pool and dataset layout is
+stored with the recovery data for `rear recover` to recreate the ZFS storage.
+
 ### During `mkbackup`
 
 ZFS dataset mountpoints are included in the backup automatically. The file

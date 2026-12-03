@@ -70,7 +70,7 @@ mkdir -p "$LAYOUT_ZFS_OPT_DIR" || Error "Cannot create ZFS layout directory $LAY
 # For a simple stripe pool there is no vdev-type row; the leaf device paths
 # appear immediately after the pool-name row.  In that case the first token
 # starts with /dev/ and we return "stripe".
-_zfs_pool_topology() {
+function zfs_pool_topology() {
     local pool="$1"
     zpool status -P "$pool" 2>/dev/null \
         | awk -v pool="$pool" '
@@ -110,13 +110,13 @@ _zfs_pool_members() {
 }
 
 # Return the value of a single zpool property, empty string on error.
-_zfs_pool_prop() {
+function zfs_pool_prop() {
     local pool="$1" prop="$2"
     zpool get -H -o value "$prop" "$pool" 2>/dev/null | tr -d '[:space:]'
 }
 
 # Return the value of a single zfs dataset property, empty string on error.
-_zfs_dataset_prop() {
+function zfs_dataset_prop() {
     local dataset="$1" prop="$2"
     zfs get -H -o value "$prop" "$dataset" 2>/dev/null | tr -d '[:space:]'
 }
@@ -140,7 +140,7 @@ _zfs_dataset_prop() {
 
         # ── zpool line ──────────────────────────────────────────────────────
 
-        topology=$( _zfs_pool_topology "$pool_name" )
+        topology=$( zfs_pool_topology "$pool_name" )
         # Normalise topology: 'zpool status' appends a numeric instance suffix
         # (e.g. mirror-0, raidz1-0) which is not meaningful for recreation.
         topology="${topology%%-[0-9]*}"
@@ -151,7 +151,7 @@ _zfs_dataset_prop() {
 
         # ashift=0 means "auto" (choose from device sector size) which is the
         # default; do not record it.
-        ashift=$( _zfs_pool_prop "$pool_name" ashift )
+        ashift=$( zfs_pool_prop "$pool_name" ashift )
         [ "$ashift" = "0" ] && ashift=""
 
         members=$( _zfs_pool_members "$pool_name" )
@@ -197,8 +197,8 @@ _zfs_dataset_prop() {
                 echo
 
             elif [ "$ds_type" = "volume" ] ; then
-                ds_volsize=$( _zfs_dataset_prop "$ds_name" volsize )
-                ds_volblk=$(  _zfs_dataset_prop "$ds_name" volblocksize )
+                ds_volsize=$( zfs_dataset_prop "$ds_name" volsize )
+                ds_volblk=$(  zfs_dataset_prop "$ds_name" volblocksize )
                 echo -n "zvol $pool_name $ds_name ${ds_volsize:-0}"
                 test "$ds_volblk" && [ "$ds_volblk" != "-" ] \
                     && echo -n " volblocksize=$ds_volblk"

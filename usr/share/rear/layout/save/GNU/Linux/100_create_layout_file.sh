@@ -14,7 +14,7 @@ if test "$( mount -t xfs )" ; then
     mkdir -p $v $LAYOUT_XFS_OPT_DIR
 fi
 # We need directory for ZFS options only if ZFS pools are present:
-if has_binary zpool && zpool list -H -o name >/dev/null 2>&1 ; then
+if has_binary zpool && zpool list -H -o name &>/dev/null ; then
     LAYOUT_ZFS_OPT_DIR="$VAR_DIR/layout/zfs"
     rm -rf $LAYOUT_ZFS_OPT_DIR
     mkdir -p $v $LAYOUT_ZFS_OPT_DIR
