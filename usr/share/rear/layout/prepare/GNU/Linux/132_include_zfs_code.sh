@@ -24,7 +24,7 @@ grep -q '^zvol '     "$LAYOUT_FILE" || return 0
 has_binary zpool || return 0
 has_binary zfs   || return 0
 
-# ── zpool ─────────────────────────────────────────────────────────────────────
+# -- zpool
 
 function create_zpool() {
     Log "Begin create_zpool( $* )"
@@ -102,7 +102,7 @@ function create_zpool() {
     Log "End create_zpool( $* )"
 }
 
-# ── zdataset ──────────────────────────────────────────────────────────────────
+# -- zdataset
 
 function create_zdataset() {
     Log "Begin create_zdataset( $* )"
@@ -209,7 +209,7 @@ function create_zdataset() {
     Log "End create_zdataset( $* )"
 }
 
-# ── mountonly support ─────────────────────────────────────────────────────────
+# -- mountonly support
 #
 # During 'rear mountonly' the do_mount_device() function in
 # lib/layout-functions.sh calls open_<type> and mount_<type> functions
@@ -250,7 +250,7 @@ function open_zpool() {
 # The import in open_zpool() normally mounts all datasets already.
 # This is a safety net that mounts a single dataset when it is not mounted,
 # e.g. when its mountpoint was 'none' at save time but is needed now.
-mount_zdataset() {
+function mount_zdataset() {
     Log "Begin mount_zdataset( $* )"
     local device_arg="$1"
     local ds_key="${device_arg#zdataset:}"   # pool_name/dataset/path
@@ -291,7 +291,7 @@ mount_zdataset() {
     Log "End mount_zdataset( $* )"
 }
 
-# ── zvol ──────────────────────────────────────────────────────────────────────
+# -- zvol
 
 function create_zvol() {
     Log "Begin create_zvol( $* )"

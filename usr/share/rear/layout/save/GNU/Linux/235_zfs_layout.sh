@@ -48,7 +48,7 @@ LAYOUT_ZFS_OPT_DIR="$VAR_DIR/layout/zfs"
 rm -rf "$LAYOUT_ZFS_OPT_DIR"
 mkdir -p "$LAYOUT_ZFS_OPT_DIR" || Error "Cannot create ZFS layout directory $LAYOUT_ZFS_OPT_DIR"
 
-# ── helpers ──────────────────────────────────────────────────────────────────
+# -- helpers
 
 # Return the first token of the top-level vdev type (stripe/mirror/raidz*/draid*).
 #
@@ -121,7 +121,7 @@ function zfs_dataset_prop() {
     zfs get -H -o value "$prop" "$dataset" 2>/dev/null | tr -d '[:space:]'
 }
 
-# ── main loop ─────────────────────────────────────────────────────────────────
+# -- main loop
 
 {
     echo "# ZFS pools and datasets."
@@ -138,7 +138,7 @@ function zfs_dataset_prop() {
         zpool get all "$pool_name" > "$LAYOUT_ZFS_OPT_DIR/${pool_name}.zpool" 2>/dev/null
         zfs   get all "$pool_name" > "$LAYOUT_ZFS_OPT_DIR/${pool_name}.zfs"   2>/dev/null
 
-        # ── zpool line ──────────────────────────────────────────────────────
+        # -- zpool line
 
         topology=$( zfs_pool_topology "$pool_name" )
         # Normalise topology: 'zpool status' appends a numeric instance suffix
@@ -166,7 +166,7 @@ function zfs_dataset_prop() {
         test "$members" && echo -n " options=$members"
         echo
 
-        # ── zdataset / zvol lines ───────────────────────────────────────────
+        # -- zdataset / zvol lines
 
         # List all filesystems and volumes that belong to this pool.
         # 'zfs list -H' uses tabs as field separators.
