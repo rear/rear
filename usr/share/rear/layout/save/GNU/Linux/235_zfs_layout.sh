@@ -95,7 +95,7 @@ function zfs_pool_topology() {
 # block.  They always start with /dev/ when -P is given.  We also handle the
 # case where the entire pool is a simple stripe (no named vdev group): in that
 # case the /dev/ lines appear immediately below the pool-name row.
-_zfs_pool_members() {
+function zfs_pool_members() {
     local pool="$1"
     zpool status -P "$pool" 2>/dev/null \
         | awk '
@@ -154,7 +154,7 @@ function zfs_dataset_prop() {
         ashift=$( zfs_pool_prop "$pool_name" ashift )
         [ "$ashift" = "0" ] && ashift=""
 
-        members=$( _zfs_pool_members "$pool_name" )
+        members=$( zfs_pool_members "$pool_name" )
         if ! test "$members" ; then
             LogPrintError "Cannot determine member devices for ZFS pool $pool_name - pool line will have no devices (manual edit of $DISKLAYOUT_FILE required)"
         fi
@@ -218,3 +218,4 @@ function zfs_dataset_prop() {
 } >> "$DISKLAYOUT_FILE"
 
 Log "End saving ZFS layout"
+unset -f zfs_pool_topology zfs_pool_members zfs_pool_prop zfs_dataset_prop
