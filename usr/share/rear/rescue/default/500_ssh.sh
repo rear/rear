@@ -61,13 +61,15 @@ PROGS+=( ssh sshd scp sftp ssh-agent ssh-keygen ssh-add )
 # At the same time, the command takes care of removing comments and assigning
 # default values (one would not get them by grepping the configuration file).
 # The path to the helper is the value of the sshdsessionpath option.
-local sshdsessionpath="$( sshd -T | awk '$1=="sshdsessionpath" { print $2 }' )"
+# Use tolower() because since OpenSSH 10.0, sshd -T outputs canonical
+# CamelCase keyword names (e.g. SshdSessionPath) instead of all lowercase.
+local sshdsessionpath="$( sshd -T | awk 'tolower($1)=="sshdsessionpath" { print $2 }' )"
 test "$sshdsessionpath" && COPY_AS_IS+=( "$sshdsessionpath" )
 
 # Copy a helper needed at least on SLES 16
 # Without it, sshd aborts with
 # "/usr/libexec/openssh/sshd-auth does not exist or is not executable".
-local sshdauthpath="$( sshd -T | awk '$1=="sshdauthpath" { print $2 }' )"
+local sshdauthpath="$( sshd -T | awk 'tolower($1)=="sshdauthpath" { print $2 }' )"
 test "$sshdauthpath" && COPY_AS_IS+=( "$sshdauthpath" )
 
 # Copy a sftp-server program (e.g. /usr/lib/ssh/sftp-server) into the recovery system (if exists).
