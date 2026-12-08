@@ -67,7 +67,7 @@ required for all the ReaR features. This is to keep your install size small when
 
 ## QUICK START GUIDE
 
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/rear/rear)
+<a href="https://deepwiki.com/rear/rear"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
 
 **Note**: Instead of cloning the sources from GitHub you can also download and install a snapshot build from our [GitHub Releases](https://github.com/rear/rear/releases) page and continue from `rear format`.
 
