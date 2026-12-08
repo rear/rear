@@ -67,6 +67,8 @@ required for all the ReaR features. This is to keep your install size small when
 
 ## QUICK START GUIDE
 
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/rear/rear)
+
 **Note**: Instead of cloning the sources from GitHub you can also download and install a snapshot build from our [GitHub Releases](https://github.com/rear/rear/releases) page and continue from `rear format`.
 
 This quick start guide shows how to run Relax-and-Recover from the git checkout
