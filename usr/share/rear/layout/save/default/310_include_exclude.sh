@@ -56,8 +56,32 @@ fi
 
 for component in "${EXCLUDE_COMPONENTS[@]}" ; do
     LogPrint "Excluding component $component in EXCLUDE_COMPONENTS"
-    mark_as_done "$component"
-    mark_tree_as_done "$component"
+    # Try the component name as-is first
+    if mark_as_done "$component" ; then
+        mark_tree_as_done "$component"
+    else
+        # If not found, try adding ZFS prefixes for convenience
+        # This allows users to specify 'datapool' instead of 'zpool:datapool'
+        case "$component" in
+            zpool:*|zdataset:*|zvol:*)
+                # Already has proper prefix, component not found
+                Debug "Component '$component' has proper prefix but was not found in $LAYOUT_TODO"
+                ;;
+            *)
+                # Try as zpool: prefix first (for pool names)
+                if mark_as_done "zpool:$component" ; then
+                    mark_tree_as_done "zpool:$component"
+                    LogPrint "Matched 'zpool:$component' for component '$component'"
+                # Then try as zdataset: prefix (for dataset paths)
+                elif mark_as_done "zdataset:$component" ; then
+                    mark_tree_as_done "zdataset:$component"
+                    LogPrint "Matched 'zdataset:$component' for component '$component'"
+                else
+                    Debug "Component '$component' not found with any known prefix"
+                fi
+                ;;
+        esac
+    fi
 done
 
 for component in "${EXCLUDE_RECREATE[@]}" ; do

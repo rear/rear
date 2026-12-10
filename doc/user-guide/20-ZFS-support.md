@@ -170,22 +170,39 @@ You do not need to add any special configuration for this.
 
 ### Manual Exclusion of ZFS Components
 
-To exclude a ZFS dataset from backup and recovery, add its mountpoint to
-`EXCLUDE_MOUNTPOINTS` in `/etc/rear/local.conf`:
+To exclude a ZFS pool or dataset from backup and recovery, add the component
+name to `EXCLUDE_COMPONENTS` in `/etc/rear/local.conf`.
+
+For convenience, you can use either the short name or the full component name:
+
+```
+# Exclude an entire ZFS pool (both syntaxes work):
+EXCLUDE_COMPONENTS+=( 'datapool' )              # short form
+EXCLUDE_COMPONENTS+=( 'zpool:datapool' )        # full form
+
+# Exclude a specific ZFS dataset:
+EXCLUDE_COMPONENTS+=( 'zdataset:datapool/backups' )
+```
+
+When you exclude a ZFS pool:
+- The `zpool` line in `disklayout.conf` is commented out (the pool is not created during recovery)
+- All dependent datasets are also excluded
+- The pool's member disk partitions are not affected (they may still be created)
+
+When you exclude a ZFS dataset:
+- The `zdataset` line is commented out
+- The pool is still created, but this dataset is not
+- Child datasets (if any) are also excluded
+
+To exclude a ZFS dataset's mountpoint from the backup (but still recreate the
+empty dataset during recovery), use `EXCLUDE_MOUNTPOINTS`:
 
 ```
 EXCLUDE_MOUNTPOINTS=( /datapool/backups )
 ```
 
-This will:
-- Keep the pool and dataset definitions in `disklayout.conf` (the pool is still
-  created during recovery)
-- Exclude the dataset's contents from the backup
-- Leave the dataset empty after recovery
-
-To exclude an entire ZFS pool, you would need to manually edit
-`disklayout.conf` during recovery and comment out the `zpool` and `zdataset`
-lines.
+This keeps the dataset definition in `disklayout.conf` but excludes its
+contents from the backup.
 
 ### Encrypted Datasets
 
