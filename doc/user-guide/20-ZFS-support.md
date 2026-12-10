@@ -187,7 +187,7 @@ EXCLUDE_COMPONENTS+=( 'zdataset:datapool/backups' )
 When you exclude a ZFS pool:
 - The `zpool` line in `disklayout.conf` is commented out (the pool is not created during recovery)
 - All dependent datasets are also excluded
-- The pool's member disk partitions are not affected (they may still be created)
+- The pool's member disk partitions and disks are also excluded and will not be wiped or recreated
 
 When you exclude a ZFS dataset:
 - The `zdataset` line is commented out

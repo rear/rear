@@ -90,8 +90,15 @@ if is_true "$AUTOEXCLUDE_DISKS" ; then
     # (all their 'part' lines plus the 'zpool' and 'zdataset' lines
     # would be commented out in disklayout.conf) unless the disks
     # that back a ZFS pool are also treated as used disks.
-    # Skip pools where all datasets are excluded via EXCLUDE_MOUNTPOINTS:
+    # Skip pools where all datasets are excluded via EXCLUDE_MOUNTPOINTS
+    # or where the pool itself is excluded via EXCLUDE_COMPONENTS:
     while read keyword pool_name junk ; do
+
+        # Skip this pool entirely if it has been marked as done (excluded)
+        if grep -q "^done zpool:$pool_name " $LAYOUT_TODO ; then
+            DebugPrint "ZFS pool $pool_name is excluded, not adding its disks to used_disks"
+            continue
+        fi
 
         pool_is_used="no"
         any_dataset="no"

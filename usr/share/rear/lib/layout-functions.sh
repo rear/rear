@@ -344,6 +344,48 @@ mark_tree_as_done() {
     done
 }
 
+# Mark all parent devices of component $1 as done.
+# This is needed for ZFS pools: when a pool is excluded, its member devices
+# should also be excluded so they are not wiped during recovery.
+# Only marks parent devices that are not used by other non-excluded components.
+mark_parent_devices_as_done() {
+    local component="$1"
+    local parent child junk
+    local -a parents_to_mark
+    
+    # First, collect all parents of this component
+    while read child parent junk ; do
+        if [[ "$child" = "$component" ]] ; then
+            # Check if this parent is also a parent of other non-excluded (todo) components
+            local other_child other_parent
+            local is_shared=0
+            while read other_child other_parent junk ; do
+                if [[ "$other_parent" = "$parent" ]] && [[ "$other_child" != "$component" ]] ; then
+                    # Check if the other child is still "todo" (not excluded)
+                    if grep -q "^todo $other_child " $LAYOUT_TODO ; then
+                        is_shared=1
+                        DebugPrint "Parent $parent is shared with non-excluded component $other_child, not marking as done"
+                        break
+                    fi
+                fi
+            done < $LAYOUT_DEPS
+            
+            if [[ $is_shared -eq 0 ]] ; then
+                parents_to_mark+=( "$parent" )
+            fi
+        fi
+    done < $LAYOUT_DEPS
+    
+    # Now mark collected parents as done
+    for parent in "${parents_to_mark[@]}" ; do
+        DebugPrint "Marking parent device $parent as done (component $component excluded)"
+        mark_as_done "$parent"
+        # Recursively mark grandparents (e.g., the disk when we're marking a partition)
+        # This handles the chain: zpool -> partition -> disk
+        mark_parent_devices_as_done "$parent"
+    done
+}
+
 # Return all the (grand-)child components of $1 [filtered by type $2]
 get_child_components() {
     declare -a devlist children
