@@ -142,7 +142,7 @@ if lvm vgcfgrestore -f "$VAR_DIR/layout/lvm/${vg}.cfg" $vg >&2 ; then
     create_logical_volumes=( \$( RmInArray "$vg" "\${create_logical_volumes[@]}" ) )
 
 EOF
-        if is_true "${FORCE_VGCFGRESTORE-no}"; then
+        if is_true "${FORCE_VGCFGRESTORE:-no}"; then
             cat >> "$LAYOUT_CODE" <<EOF
 #
 # It failed ... restore layout using 'vgcfgrestore --force', but then remove Thin volumes, they are broken
