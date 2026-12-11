@@ -1631,7 +1631,7 @@ PARTUUID_REGEX="(no-partuuid|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 # doesn't contain any LVs that use kernel metadata.
 # If the function returns true, we can safely use vgcfgrestore to restore the VG.
 function lvmgrp_supports_vgcfgrestore() {
-    if is_true "${FORCE_VGCFGRESTORE-no}"; then
+    if is_true "${FORCE_VGCFGRESTORE:-no}"; then
         # If we are willing to use vgcfgrestore --force and then remove broken volumes,
         # then everything can be considered supported. Don't do it by default though.
         return 0
