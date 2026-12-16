@@ -56,8 +56,42 @@ fi
 
 for component in "${EXCLUDE_COMPONENTS[@]}" ; do
     LogPrint "Excluding component $component in EXCLUDE_COMPONENTS"
-    mark_as_done "$component"
-    mark_tree_as_done "$component"
+    # Try the component name as-is first
+    if mark_as_done "$component" ; then
+        mark_tree_as_done "$component"
+        # For ZFS pools, also mark member devices as done so they are not wiped
+        local comp_type
+        comp_type=$( get_component_type "$component" )
+        if [[ "$comp_type" = "zpool" ]] ; then
+            DebugPrint "Excluding ZFS pool $component - marking member devices as done"
+            mark_parent_devices_as_done "$component"
+        fi
+    else
+        # If not found, try adding ZFS prefixes for convenience
+        # This allows users to specify 'datapool' instead of 'zpool:datapool'
+        case "$component" in
+            zpool:*|zdataset:*|zvol:*)
+                # Already has proper prefix, component not found
+                Debug "Component '$component' has proper prefix but was not found in $LAYOUT_TODO"
+                ;;
+            *)
+                # Try as zpool: prefix first (for pool names)
+                if mark_as_done "zpool:$component" ; then
+                    mark_tree_as_done "zpool:$component"
+                    LogPrint "Matched 'zpool:$component' for component '$component'"
+                    # For ZFS pools, also mark member devices as done so they are not wiped
+                    DebugPrint "Excluding ZFS pool zpool:$component - marking member devices as done"
+                    mark_parent_devices_as_done "zpool:$component"
+                # Then try as zdataset: prefix (for dataset paths)
+                elif mark_as_done "zdataset:$component" ; then
+                    mark_tree_as_done "zdataset:$component"
+                    LogPrint "Matched 'zdataset:$component' for component '$component'"
+                else
+                    Debug "Component '$component' not found with any known prefix"
+                fi
+                ;;
+        esac
+    fi
 done
 
 for component in "${EXCLUDE_RECREATE[@]}" ; do

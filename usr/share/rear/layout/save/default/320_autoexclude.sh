@@ -1,10 +1,10 @@
 # Automatically exclude multipath devices
-if is_true $AUTOEXCLUDE_MULTIPATH ; then
+if is_true "$AUTOEXCLUDE_MULTIPATH" ; then
     while read multipath device devices junk ; do
         DebugPrint "Automatically excluding multipath device $device"
         mark_as_done "$device"
         mark_tree_as_done "$device"
-    done < <(grep ^multipath $LAYOUT_FILE)
+    done < <(grep ^multipath "$LAYOUT_FILE")
 fi
 
 # Automatically exclude filesystems with mountpoints that are sub-directories
@@ -21,7 +21,7 @@ if [[ "$AUTOEXCLUDE_PATH" ]] ; then
                 ### by excluding the filesystem, the device will be excluded by the
                 ### automatic exclusion of disks without mounted filesystems.
             fi
-        done < <(grep ^fs $LAYOUT_FILE)
+        done < <(grep ^fs "$LAYOUT_FILE")
     done
 fi
 
@@ -35,7 +35,7 @@ if [[ "$AUTOEXCLUDE_USB_PATH" ]] ; then
                 mark_tree_as_done "fs:$mountpoint"
                 ### by excluding the filesystem, the device will also be excluded
             fi
-        done < <(grep ^fs $LAYOUT_FILE)
+        done < <(grep ^fs "$LAYOUT_FILE")
     done
 fi
 
@@ -49,7 +49,7 @@ if is_true "$AUTOEXCLUDE_DISKS" ; then
     # List disks used by swap devices
     while read swap device uuid label junk ; do
 
-        if grep -q "^done swap:$device " $LAYOUT_TODO ; then
+        if grep -q "^done swap:$device " "$LAYOUT_TODO" ; then
             continue
         fi
 
@@ -60,7 +60,7 @@ if is_true "$AUTOEXCLUDE_DISKS" ; then
             fi
         done
 
-    done < <(grep ^swap $LAYOUT_FILE)
+    done < <(grep ^swap "$LAYOUT_FILE")
 
     # List disks used by mountpoints
     while read fs device mountpoint junk ; do
@@ -71,7 +71,7 @@ if is_true "$AUTOEXCLUDE_DISKS" ; then
         fi
 
         # is a filesystem is already marked as done, it's not used
-        if grep -q "^done fs:$mountpoint " $LAYOUT_TODO ; then
+        if grep -q "^done fs:$mountpoint " "$LAYOUT_TODO" ; then
             continue
         fi
 
@@ -82,7 +82,57 @@ if is_true "$AUTOEXCLUDE_DISKS" ; then
                 used_disks+=( "$disk" )
             fi
         done
-    done < <(grep ^fs $LAYOUT_FILE)
+    done < <(grep ^fs "$LAYOUT_FILE")
+
+    # List disks used by ZFS pools.
+    # A ZFS pool member device (e.g. /dev/sdb1) has no 'fs' or 'swap' entry
+    # so disks with only ZFS on them would be falsely autoexcluded
+    # (all their 'part' lines plus the 'zpool' and 'zdataset' lines
+    # would be commented out in disklayout.conf) unless the disks
+    # that back a ZFS pool are also treated as used disks.
+    # Skip pools where all datasets are excluded via EXCLUDE_MOUNTPOINTS
+    # or where the pool itself is excluded via EXCLUDE_COMPONENTS:
+    while read keyword pool_name junk ; do
+
+        # Skip this pool entirely if it has been marked as done (excluded)
+        if grep -q "^done zpool:$pool_name " "$LAYOUT_TODO" ; then
+            DebugPrint "ZFS pool $pool_name is excluded, not adding its disks to used_disks"
+            continue
+        fi
+
+        pool_is_used="no"
+        any_dataset="no"
+        while read zds_keyword zds_pool zds_path zds_mountpoint junk ; do
+            any_dataset="yes"
+            test "$zds_mountpoint" && [ "$zds_mountpoint" != "none" ] && [ "$zds_mountpoint" != "legacy" ] || continue
+            if ! IsInArray "$zds_mountpoint" "${EXCLUDE_MOUNTPOINTS[@]}" ; then
+                pool_is_used="yes"
+                break
+            fi
+        done < <(grep "^zdataset $pool_name " "$LAYOUT_FILE")
+
+        # A pool with no datasets at all (no mounted datasets) is still kept
+        # because an explicit 'zpool' entry in disklayout.conf means it
+        # must be recreated (also when it contains only zvols):
+        test "$any_dataset" = "no" && pool_is_used="yes"
+
+        # Also keep the pool when it contains zvols
+        # (a zvol needs no mountpoint but its pool must be recreated):
+        grep -q "^zvol $pool_name " "$LAYOUT_FILE" && pool_is_used="yes"
+
+        test "$pool_is_used" = "yes" || continue
+
+        # The member devices are recorded in the zpool line as options=<csv>:
+        members_csv=$( grep "^zpool $pool_name " "$LAYOUT_FILE" | grep -o 'options=[^ ]*' | cut -d= -f2 )
+        for member in $( echo "$members_csv" | tr ',' ' ' ) ; do
+            disks=$(find_disk_and_multipath "$member")
+            for disk in $disks ; do
+                if ! IsInArray "$disk" "${used_disks[@]}" ; then
+                    used_disks+=( "$disk" )
+                fi
+            done
+        done
+    done < <(grep ^zpool "$LAYOUT_FILE")
 
     # Find out which disks were not in the list and remove them.
     while read disk name junk ; do
@@ -95,7 +145,7 @@ if is_true "$AUTOEXCLUDE_DISKS" ; then
             mark_tree_as_done "$name"
         fi
     # looping over each disk or multipath device in layout file.
-    done < <(grep -E "^disk|^multipath" $LAYOUT_FILE)
+    done < <(grep -E "^disk|^multipath" "$LAYOUT_FILE")
 
 fi
 
@@ -119,9 +169,9 @@ while read multipath device dm_size label slaves junk ; do
                 DebugPrint "Automatically excluding multipath child $child"
                 mark_as_done "$child"
             fi
-        done < <(grep "$slave$" $LAYOUT_DEPS)
+        done < <(grep "$slave$" "$LAYOUT_DEPS")
     done
-done < <(grep ^multipath $LAYOUT_FILE)
+done < <(grep ^multipath "$LAYOUT_FILE")
 
 ### Automatically exclude autofs devices
 if [[ -n "$AUTOEXCLUDE_AUTOFS" ]] ; then

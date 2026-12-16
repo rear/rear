@@ -254,6 +254,46 @@ generate_layout_dependencies() {
                     add_dependency "$disk" "opaldisk:$dev"
                 done
                 ;;
+            zpool)
+                # remainder: <pool_name> <topology> [key=value ...]
+                # The pool itself depends on its member block devices (options=<csv>).
+                name=$(echo "$remainder" | cut -d " " -f "1")
+                add_component "zpool:$name" "zpool"
+                # Extract the comma-separated member device list from options=...
+                local members_csv
+                members_csv=$(echo "$remainder" | grep -o 'options=[^ ]*' | cut -d= -f2)
+                local member
+                for member in $( echo "$members_csv" | tr ',' ' ' ) ; do
+                    add_dependency "zpool:$name" "$member"
+                done
+                ;;
+            zdataset)
+                # remainder: <pool_name> <dataset_path> <mountpoint> [key=value ...]
+                name=$(echo "$remainder"  | cut -d " " -f "2")  # dataset path
+                local pool
+                pool=$(echo "$remainder" | cut -d " " -f "1")
+                mp=$(echo "$remainder"   | cut -d " " -f "3")
+                # Dataset depends on its pool.
+                add_dependency "zdataset:$name" "zpool:$pool"
+                add_component  "zdataset:$name" "zdataset"
+                # Datasets with a real mountpoint also need their parent mountpoint.
+                if test "$mp" && [ "$mp" != "none" ] && [ "$mp" != "legacy" ] ; then
+                    while read dep_type dep_pool dep_ds dep_mp junk ; do
+                        [ "$dep_mp" = "/" ] && temp_dep_mp="/" || temp_dep_mp="$dep_mp/"
+                        if [ "${mp#$temp_dep_mp}" != "${mp}" ] && [ "$mp" != "$dep_mp" ] ; then
+                            add_dependency "zdataset:$name" "zdataset:$dep_ds"
+                        fi
+                    done < <( grep "^zdataset " "$LAYOUT_FILE" )
+                fi
+                ;;
+            zvol)
+                # remainder: <pool_name> <vol_path> <size> [key=value ...]
+                name=$(echo "$remainder" | cut -d " " -f "2")   # volume path
+                local pool
+                pool=$(echo "$remainder" | cut -d " " -f "1")
+                add_dependency "zvol:$name" "zpool:$pool"
+                add_component  "zvol:$name" "zvol"
+                ;;
         esac
     done < $LAYOUT_FILE
 }
@@ -301,6 +341,48 @@ mark_tree_as_done() {
     for component in $( get_child_components "$1" ) ; do
         DebugPrint "Dependent component $component is a child of component $1"
         mark_as_done "$component"
+    done
+}
+
+# Mark all parent devices of component $1 as done.
+# This is needed for ZFS pools: when a pool is excluded, its member devices
+# should also be excluded so they are not wiped during recovery.
+# Only marks parent devices that are not used by other non-excluded components.
+mark_parent_devices_as_done() {
+    local component="$1"
+    local parent child junk
+    local -a parents_to_mark
+    
+    # First, collect all parents of this component
+    while read child parent junk ; do
+        if [[ "$child" = "$component" ]] ; then
+            # Check if this parent is also a parent of other non-excluded (todo) components
+            local other_child other_parent
+            local is_shared=0
+            while read other_child other_parent junk ; do
+                if [[ "$other_parent" = "$parent" ]] && [[ "$other_child" != "$component" ]] ; then
+                    # Check if the other child is still "todo" (not excluded)
+                    if grep -q "^todo $other_child " $LAYOUT_TODO ; then
+                        is_shared=1
+                        DebugPrint "Parent $parent is shared with non-excluded component $other_child, not marking as done"
+                        break
+                    fi
+                fi
+            done < $LAYOUT_DEPS
+            
+            if [[ $is_shared -eq 0 ]] ; then
+                parents_to_mark+=( "$parent" )
+            fi
+        fi
+    done < $LAYOUT_DEPS
+    
+    # Now mark collected parents as done
+    for parent in "${parents_to_mark[@]}" ; do
+        DebugPrint "Marking parent device $parent as done (component $component excluded)"
+        mark_as_done "$parent"
+        # Recursively mark grandparents (e.g., the disk when we're marking a partition)
+        # This handles the chain: zpool -> partition -> disk
+        mark_parent_devices_as_done "$parent"
     done
 }
 

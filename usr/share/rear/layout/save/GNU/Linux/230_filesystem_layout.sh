@@ -14,11 +14,14 @@ supported_filesystems="ext2,ext3,ext4,vfat,xfs,reiserfs,btrfs"
 # cf. https://github.com/rear/rear/pull/3632#issuecomment-5664168360
 # Tell what filesystems are supported to have the user informed to be more on the safe side
 # because the following check for used unsupported filesystems may not yet work reliably:
-LogPrint "Supported filesystems: $supported_filesystems"
+# ZFS datasets are handled separately by 235_zfs_layout.sh and must NOT be added to
+# supported_filesystems (which drives the mount/findmnt -t filter), so we append ',zfs'
+# only in the message so the user sees zfs listed as supported.
+LogPrint "Supported filesystems: $supported_filesystems,zfs"
 # I <jsmeix@suse.de> use findmnt because after some experiments findmnt worked not good but better for me than e.g. lsblk or mount:
 findmnt_command="$( type -P findmnt )"
 if test -x "$findmnt_command" ; then
-    supported_filesystems_array=( ext2 ext3 ext4 vfat xfs reiserfs btrfs )
+    supported_filesystems_array=( ext2 ext3 ext4 vfat xfs reiserfs btrfs zfs )
     used_unsupported_filesystems=""
     # At least findmnt from util-linux-systemd-2.40 reports e.g. 'fuse.portal' as a '--real' filesystem so we skip '^fuse' lines:
     for used_real_filesystem in $( findmnt -mnr --real -o FSTYPE | sort -u | grep -v '^fuse' ) ; do
