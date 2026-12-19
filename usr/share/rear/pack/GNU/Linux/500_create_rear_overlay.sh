@@ -311,6 +311,13 @@ REAR_OVERLAY_USB_PREFIX="$USB_PREFIX"
 REAR_OVERLAY_USB_LABEL="$USB_DEVICE_FILESYSTEM_LABEL"
 EOF
 fi
+# For ISO output, store the filesystem label so the boot script
+# can find and mount the ISO device by label
+if test "$OUTPUT" = "ISO" ; then
+    cat >> "$ROOTFS_DIR/etc/rear-overlay.conf" <<EOF
+REAR_OVERLAY_ISO_LABEL="$ISO_VOLID"
+EOF
+fi
 
 # md5sums.txt is created by pack/GNU/Linux/800_md5sums_rootfs.sh which
 # runs after this script, so it will reflect the reduced rootfs content.
