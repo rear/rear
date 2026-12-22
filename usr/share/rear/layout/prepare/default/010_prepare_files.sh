@@ -6,6 +6,7 @@ LAYOUT_TODO="$VAR_DIR/layout/disktodo.conf"
 LAYOUT_CODE="$VAR_DIR/layout/diskrestore.sh"
 LAYOUT_XFS_OPT_DIR="$VAR_DIR/layout/xfs"
 LAYOUT_XFS_OPT_DIR_RESTORE="$LAYOUT_XFS_OPT_DIR/restore"
+LAYOUT_ZFS_OPT_DIR="$VAR_DIR/layout/zfs"
 
 DASD_FORMAT_CODE="$VAR_DIR/layout/dasdformat.sh"
 

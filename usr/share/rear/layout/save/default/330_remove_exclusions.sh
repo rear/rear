@@ -74,6 +74,25 @@ while read status name type junk ; do
             name=${name#$type:}
             disable_component_at_third_position "$type" "$name"
             ;;
+        (zdataset)
+            # 'zdataset' lines have: zdataset <pool> <dataset_path> <mountpoint> ...
+            # The component name registered by generate_layout_dependencies is
+            # "zdataset:<dataset_path>" so strip the prefix and disable at position 3.
+            name=${name#zdataset:}
+            disable_component_at_third_position "zdataset" "$name"
+            ;;
+        (zvol)
+            # 'zvol' lines have: zvol <pool> <vol_path> <size> ...
+            # Component name is "zvol:<vol_path>" – disable at position 3.
+            name=${name#zvol:}
+            disable_component_at_third_position "zvol" "$name"
+            ;;
+        (zpool)
+            # 'zpool' lines have: zpool <pool_name> <topology> ...
+            # Component name is "zpool:<pool_name>" – disable at position 2.
+            name=${name#zpool:}
+            disable_component_at_second_position "zpool" "$name"
+            ;;
         (opaldisk)
             name=${name#$type:}
             disable_component_at_second_position "$type" "$name"

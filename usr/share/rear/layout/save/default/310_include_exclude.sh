@@ -56,8 +56,18 @@ fi
 
 for component in "${EXCLUDE_COMPONENTS[@]}" ; do
     LogPrint "Excluding component $component in EXCLUDE_COMPONENTS"
-    mark_as_done "$component"
-    mark_tree_as_done "$component"
+    # Check the component type BEFORE marking as done
+    # (get_component_type reads from disktodo.conf which changes after mark_as_done)
+    local comp_type
+    comp_type=$( get_component_type "$component" )
+    if mark_as_done "$component" ; then
+        mark_tree_as_done "$component"
+        # For ZFS pools, also mark member devices as done so they are not wiped
+        if [[ "$comp_type" = "zpool" ]] ; then
+            DebugPrint "Excluding ZFS pool $component - marking member devices as done"
+            mark_parent_devices_as_done "$component"
+        fi
+    fi
 done
 
 for component in "${EXCLUDE_RECREATE[@]}" ; do
