@@ -170,18 +170,26 @@ You do not need to add any special configuration for this.
 
 ### Manual Exclusion of ZFS Components
 
-To exclude a ZFS pool or dataset from backup and recovery, add the component
-name to `EXCLUDE_COMPONENTS` in `/etc/rear/local.conf`.
+To exclude a ZFS pool or dataset from backup and recovery, add the full
+component name to `EXCLUDE_COMPONENTS` in `/etc/rear/local.conf`.
 
-For convenience, you can use either the short name or the full component name:
+The component names follow the format `type:name`:
+
+- ZFS pools: `zpool:<pool_name>`
+- ZFS datasets: `zdataset:<dataset_path>`
+- ZFS volumes: `zvol:<vol_path>`
+
+Examples:
 
 ```
-# Exclude an entire ZFS pool (both syntaxes work):
-EXCLUDE_COMPONENTS+=( 'datapool' )              # short form
-EXCLUDE_COMPONENTS+=( 'zpool:datapool' )        # full form
+# Exclude an entire ZFS pool:
+EXCLUDE_COMPONENTS+=( 'zpool:datapool' )
 
 # Exclude a specific ZFS dataset:
 EXCLUDE_COMPONENTS+=( 'zdataset:datapool/backups' )
+
+# Exclude a ZFS volume:
+EXCLUDE_COMPONENTS+=( 'zvol:datapool/swap' )
 ```
 
 When you exclude a ZFS pool:
